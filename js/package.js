@@ -57,7 +57,7 @@ const Package = {
 
         const html = `
             <div class="card glassmorphism slideUp">
-                <form id="packageForm" onsubmit="event.preventDefault(); Package.handleSave('${isEdit ? packageId : ''}')">
+                <form id="packageForm" autocomplete="off" onsubmit="event.preventDefault(); Package.handleSave('${isEdit ? packageId : ''}')">
                     <div class="form-group">
                         <label>Toko Indomaret (Wajib)</label>
                         <div class="store-autocomplete" id="pkg_store_autocomplete">
