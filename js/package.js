@@ -55,19 +55,19 @@ const Package = {
             if (ss) selectedStoreText = `${ss.nama_toko} (${ss.kode_toko})`;
         }
 
-        const storeOptions = stores.map(s => 
-            `<option value="${s.nama_toko} (${s.kode_toko})"></option>`
-        ).join('');
-
         const html = `
             <div class="card glassmorphism slideUp">
                 <form id="packageForm" onsubmit="event.preventDefault(); Package.handleSave('${isEdit ? packageId : ''}')">
                     <div class="form-group">
                         <label>Toko Indomaret (Wajib)</label>
-                        <input list="store_list" id="pkg_store_input" value="${selectedStoreText}" required placeholder="-- Ketik nama atau kode toko --" style="width: 100%; padding: 0.75rem; border-radius: var(--radius); border: 1px solid var(--color-surface-2); background-color: var(--color-bg); color: var(--color-text); font-family: var(--font-main);">
-                        <datalist id="store_list">
-                            ${storeOptions}
-                        </datalist>
+                        <div class="store-autocomplete" id="pkg_store_autocomplete">
+                            <div class="store-input-wrapper">
+                                <input type="text" id="pkg_store_input" value="${window.Utils.escapeHtml(selectedStoreText)}" autocomplete="off" required placeholder="-- Ketik nama atau kode toko --">
+                                <button type="button" id="pkg_store_clear" class="store-clear-btn" title="Hapus pilihan" aria-label="Hapus pilihan">✕</button>
+                            </div>
+                            <input type="hidden" id="pkg_store_id" value="${window.Utils.escapeHtml(pkg.store_id || '')}">
+                            <div id="pkg_store_dropdown" class="store-dropdown" style="display: none;"></div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Nama Penerima (Wajib)</label>
@@ -122,6 +122,162 @@ const Package = {
 
         container.innerHTML = html;
         document.getElementById('view-add-title').innerText = isEdit ? 'Edit Paket' : 'Tambah Paket Baru';
+        this.initStoreAutocomplete(stores);
+    },
+
+    initStoreAutocomplete: function(stores) {
+        const wrapper = document.getElementById('pkg_store_autocomplete');
+        const input = document.getElementById('pkg_store_input');
+        const hiddenId = document.getElementById('pkg_store_id');
+        const dropdown = document.getElementById('pkg_store_dropdown');
+        const clearBtn = document.getElementById('pkg_store_clear');
+        if (!wrapper || !input || !hiddenId || !dropdown || !clearBtn) return;
+
+        let activeIndex = -1;
+        let currentMatches = [];
+
+        const updateClearBtn = () => {
+            clearBtn.style.display = input.value.length > 0 ? 'block' : 'none';
+        };
+
+        const filterStores = (query) => {
+            const q = query.trim().toLowerCase();
+            if (!q) return stores.slice();
+
+            const scored = [];
+            for (let i = 0; i < stores.length; i++) {
+                const s = stores[i];
+                const kode = (s.kode_toko || '').toLowerCase();
+                const nama = (s.nama_toko || '').toLowerCase();
+                const alamat = (s.alamat || '').toLowerCase();
+                const combined = `${nama} (${kode})`;
+
+                let rank = -1;
+                if (kode === q) rank = 0;
+                else if (kode.startsWith(q)) rank = 1;
+                else if (nama.startsWith(q)) rank = 2;
+                else if (kode.includes(q)) rank = 3;
+                else if (nama.includes(q) || combined.includes(q)) rank = 4;
+                else if (alamat.includes(q)) rank = 5;
+
+                if (rank !== -1) scored.push({ store: s, rank });
+            }
+
+            scored.sort((a, b) => a.rank - b.rank);
+            return scored.map(item => item.store);
+        };
+
+        const updateActiveItem = () => {
+            const items = dropdown.querySelectorAll('.store-dropdown-item');
+            items.forEach((el, idx) => {
+                if (idx === activeIndex) {
+                    el.classList.add('active');
+                    el.scrollIntoView({ block: 'nearest' });
+                } else {
+                    el.classList.remove('active');
+                }
+            });
+        };
+
+        const renderDropdown = (query) => {
+            currentMatches = filterStores(query);
+            activeIndex = -1;
+
+            if (stores.length === 0) {
+                dropdown.innerHTML = '<div class="store-dropdown-empty">Belum ada toko. Tambahkan di menu Daftar Toko.</div>';
+            } else if (currentMatches.length === 0) {
+                dropdown.innerHTML = '<div class="store-dropdown-empty">Toko tidak ditemukan</div>';
+            } else {
+                dropdown.innerHTML = currentMatches.map((s, idx) => `
+                    <div class="store-dropdown-item" data-index="${idx}">
+                        <span class="store-dropdown-code">${window.Utils.escapeHtml(s.kode_toko)}</span>
+                        <span class="store-dropdown-name">${window.Utils.escapeHtml(s.nama_toko)}</span>
+                    </div>
+                `).join('');
+            }
+            dropdown.style.display = 'block';
+        };
+
+        const selectStore = (store) => {
+            input.value = `${store.nama_toko} (${store.kode_toko})`;
+            hiddenId.value = store.kode_toko;
+            dropdown.style.display = 'none';
+            activeIndex = -1;
+            updateClearBtn();
+        };
+
+        input.addEventListener('focus', () => {
+            renderDropdown(hiddenId.value ? '' : input.value);
+        });
+
+        input.addEventListener('input', () => {
+            hiddenId.value = '';
+            updateClearBtn();
+            renderDropdown(input.value);
+        });
+
+        input.addEventListener('keydown', (e) => {
+            if (dropdown.style.display === 'none') {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    renderDropdown(hiddenId.value ? '' : input.value);
+                }
+                return;
+            }
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (currentMatches.length > 0) {
+                    activeIndex = (activeIndex + 1) % currentMatches.length;
+                    updateActiveItem();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (currentMatches.length > 0) {
+                    activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+                    updateActiveItem();
+                }
+            } else if (e.key === 'Enter') {
+                if (activeIndex >= 0 && currentMatches[activeIndex]) {
+                    e.preventDefault();
+                    selectStore(currentMatches[activeIndex]);
+                } else if (currentMatches.length === 1) {
+                    e.preventDefault();
+                    selectStore(currentMatches[0]);
+                }
+            } else if (e.key === 'Escape') {
+                dropdown.style.display = 'none';
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            input.value = '';
+            hiddenId.value = '';
+            updateClearBtn();
+            renderDropdown('');
+            input.focus();
+        });
+
+        dropdown.addEventListener('click', (e) => {
+            const item = e.target.closest('.store-dropdown-item');
+            if (!item) return;
+            const idx = parseInt(item.dataset.index, 10);
+            if (!isNaN(idx) && currentMatches[idx]) {
+                selectStore(currentMatches[idx]);
+            }
+        });
+
+        if (this._storeOutsideClickHandler) {
+            document.removeEventListener('click', this._storeOutsideClickHandler);
+        }
+        this._storeOutsideClickHandler = (e) => {
+            if (!wrapper.contains(e.target)) {
+                dropdown.style.display = 'none';
+            }
+        };
+        document.addEventListener('click', this._storeOutsideClickHandler);
+
+        updateClearBtn();
     },
 
     toggleUrgent: function(sliderSpan) {
@@ -146,9 +302,18 @@ const Package = {
     },
 
     handleSave: function(packageId) {
-        const storeInput = document.getElementById('pkg_store_input').value;
+        const storeIdEl = document.getElementById('pkg_store_id');
+        const storeIdInput = storeIdEl ? storeIdEl.value.trim() : '';
+        const storeInput = document.getElementById('pkg_store_input').value.trim();
         const stores = window.DB.getAllStores();
-        const selectedStore = stores.find(s => `${s.nama_toko} (${s.kode_toko})` === storeInput);
+        let selectedStore = storeIdInput ? stores.find(s => s.kode_toko === storeIdInput) : null;
+        if (!selectedStore && storeInput) {
+            const q = storeInput.toLowerCase();
+            selectedStore = stores.find(s =>
+                (s.kode_toko || '').toLowerCase() === q ||
+                `${s.nama_toko} (${s.kode_toko})`.toLowerCase() === q
+            );
+        }
         const store_id = selectedStore ? selectedStore.kode_toko : '';
         
         const nama = document.getElementById('pkg_nama').value.trim();

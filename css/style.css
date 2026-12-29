@@ -496,3 +496,96 @@ body {
     background: rgba(0, 0, 0, 0.85) !important;
     transform: scale(0.9);
 }
+
+/* Store Autocomplete Dropdown */
+.store-autocomplete {
+    position: relative;
+}
+
+.store-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.store-input-wrapper input {
+    padding-right: 2.25rem;
+}
+
+.store-clear-btn {
+    position: absolute;
+    right: 0.5rem;
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    cursor: pointer;
+    padding: 0.25rem 0.4rem;
+    line-height: 1;
+    display: none;
+}
+
+.store-clear-btn:hover {
+    color: var(--color-text);
+}
+
+.store-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    z-index: 60;
+}
+
+.store-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    transition: background-color 0.15s ease;
+}
+
+.store-dropdown-item:last-child {
+    border-bottom: none;
+}
+
+.store-dropdown-item:hover,
+.store-dropdown-item.active {
+    background-color: var(--color-surface-2);
+}
+
+.store-dropdown-code {
+    display: inline-block;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    background-color: rgba(108, 99, 255, 0.2);
+    color: var(--color-primary);
+    font-family: monospace;
+}
+
+.store-dropdown-name {
+    font-size: 0.875rem;
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.store-dropdown-empty {
+    padding: 0.75rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
